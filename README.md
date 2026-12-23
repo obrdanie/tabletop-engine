@@ -1,48 +1,105 @@
 # tabletop-engine
 
-An engine for turn-based board and card games, in Rust. Write the rules of a game once, and get checked
-moves, undo, saved games, computer opponents and card games with hidden hands. It has no graphics: you
-bring the window or the terminal.
+**Write the rules of a board or card game. Get the rest of the game for free.**
 
-| Crate | What it does |
-|---|---|
-| [`tabletop-core`](crates/game-core) | The `Game` trait, game sessions, saved games, hidden information |
-| [`tabletop-ai`](crates/game-ai) | Computer opponents of any strength, for any `Game` |
+[![CI](https://github.com/obrdanie/tabletop-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/obrdanie/tabletop-engine/actions/workflows/ci.yml)
+![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange)
+![Unsafe code: forbidden](https://img.shields.io/badge/unsafe-forbidden-brightgreen)
+[![Licence: MIT or Apache-2.0](https://img.shields.io/badge/licence-MIT%20or%20Apache--2.0-blue)](#licence)
 
-The engine comes out of a desktop application that plays chess, shogi, checkers, connect four,
-tic-tac-toe, Go Fish and Crazy Eights with it, all through the same `Game` trait.
+A Rust engine for turn-based games. You describe the rules once, and it gives you checked moves, undo,
+saved games, computer opponents, and card games where the computer can't see your hand. It draws
+nothing, so it fits behind any window, terminal or server.
 
-What may be of interest:
+It already runs chess, shogi, checkers, connect four, tic-tac-toe, Go Fish and Crazy Eights in the
+desktop application it comes from, all through the same `Game` trait.
 
-- **Rules are plain functions**: no clock, no randomness without a seed, no input or output. The same
-  code runs on the screen, in the search and on both sides of a network game.
-- **Every seat is the same to a session**, whether a person, the computer or a player elsewhere sits in
-  it, and every move is checked, whoever makes it.
-- **The computer does not cheat at cards.** It is given only what its seat may know, deals the unseen
-  cards at random many times, and plays what does best on average.
-- **Weaker opponents play like weaker players**: they choose moves that are nearly as good as the best,
-  not random ones.
+[See it play](#see-it-play) · [What you get](#what-you-get) · [How it fits together](#how-it-fits-together) ·
+[Start your own game](#start-your-own-game) · [Game guide](GAME_GUIDE.md) · [Limits](#what-it-is-not)
 
-## See it work
+## See it play
 
-```sh
-cargo run --release --example tic_tac_toe      # you against the computer
-cargo run --release --example hidden_cards     # a card game against a computer that plays fair
+Here is the end of a small card game against the computer, two tricks each. The higher card wins:
+
+```text
+The computer leads 11.
+Your cards: [12]
+You play: 12
+11, then 12. You take the trick: 3 to 2.
+
+You win.
+Put aside were [6, 8, 13].
 ```
 
-The third example is a game between two terminals over TCP. Start each in its own terminal:
+The computer never knew you held the 12. It is given only what its own seat may know, so it deals the
+unseen cards at random many times and plays what does best on average.
+
+Try it yourself, with Rust 1.88 or newer:
+
+```sh
+git clone https://github.com/obrdanie/tabletop-engine
+cd tabletop-engine
+cargo run --release --example hidden_cards     # the card game above
+cargo run --release --example tic_tac_toe      # you against the computer
+```
+
+<details>
+<summary>There is also a game between two terminals over TCP</summary>
+
+Start each side in its own terminal:
 
 ```sh
 cargo run --example remote_tic_tac_toe -- host 127.0.0.1:7878
 cargo run --example remote_tic_tac_toe -- join 127.0.0.1:7878
 ```
 
-Each [example](crates/game-ai/examples) is a single file with comments, meant to be copied from.
+</details>
+
+Each [example](crates/game-ai/examples) is a single commented file, meant to be copied from.
+
+## What you get
+
+| You write | You get |
+|---|---|
+| **The rules**: the starting position, the legal moves, what a move does, who has won | Checked moves, undo and redo, resigning, draw offers, and saved games that are checked again when loaded |
+| **A judgement**: how good a position looks to the player to move | A computer opponent that thinks in the background, with adjustable strength and style |
+| **What each player may see** (card games only) | A computer opponent that plays without looking at your cards |
+
+Some choices behind it:
+
+- **The same rules run everywhere.** They use no clock, no input or output, and no randomness without a
+  seed. The code behind your screen is also the code in the search and at both ends of a network game.
+- **Any seat can hold anyone.** A person, the computer and a player elsewhere are all the same to a
+  session, and every move is checked, whoever makes it.
+- **Weaker opponents play like weaker players.** They choose moves that are nearly as good as the best,
+  not random ones.
+- **It never blocks your program.** Call `session.update()` once per frame while the computer thinks on
+  its own thread.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    rules["Your rules<br/>(Game)"] --> session
+    person["A person"] --> session
+    judge["Your judgement<br/>(Evaluator)"] --> ai["The computer<br/>(AiPlayer)"]
+    ai --> session
+    remote["A player elsewhere"] --> session
+    session["GameSession<br/>asks, checks, applies"] --> events["Events for<br/>your screen"]
+    session --> record["GameRecord<br/>save, undo, replay"]
+```
+
+There are two crates. Use the first alone if you don't need a computer opponent.
+
+| Crate | What it does |
+|---|---|
+| [`tabletop-core`](crates/game-core) | The `Game` trait, game sessions, saved games, hidden information |
+| [`tabletop-ai`](crates/game-ai) | Computer opponents for any `Game` |
 
 ## Start your own game
 
-We make a complete small game: a pile of sticks from which the players take one, two or three in turn.
-Whoever takes the last one wins. You need Rust 1.88 or newer.
+Let's make a complete small game. Players take one, two or three sticks from a pile in turn, and whoever
+takes the last one wins. It is one file, and you can play it after step 3.
 
 ### 1. A new project
 
@@ -62,9 +119,13 @@ tabletop-ai = { git = "https://github.com/obrdanie/tabletop-engine" }
 
 ### 2. The rules
 
-Replace `src/main.rs` with this. A game has three types of its own: the **rules** (what can differ from
-one game to the next), the **state** (a position, with everything the rules need to know) and the
-**move** (one whole turn).
+A game has three types of its own:
+
+- the **rules**: what can differ from one game to the next
+- the **state**: a position, with everything the rules need to know
+- the **move**: one whole turn
+
+Replace `src/main.rs` with this:
 
 ```rust
 use std::io::{self, BufRead, Write};
@@ -191,7 +252,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`cargo run` now plays a game for two.
+`cargo run` now plays a game for two:
+
+```text
+21 sticks. Player 1, take: 3
+Player 1 takes 3.
+18 sticks. Player 2, take: 9
+Take one, two or three.
+18 sticks. Player 2, take: 2
+Player 2 takes 2.
+```
 
 ### 4. Against the computer
 
@@ -223,32 +293,46 @@ and put the computer in the second seat, in place of the `let seats` line in `ma
     let seats = vec![Seat::human(), Seat::Ai(Box::new(computer))];
 ```
 
-That is a finished game. You start with 21 sticks, so you can win, but only without a mistake. To get an
-opponent that slips now and then, give the profile a `mistake_chance`, a `mistake_top_n` and a
-`mistake_margin`.
+That is a finished game. You start with 21 sticks, so you can win, but only without a mistake.
 
-[GAME_GUIDE.md](GAME_GUIDE.md) goes further: larger games, cards, better judgement, tests, more than two
-players and playing over a network.
+### 5. Make it beatable
+
+For an opponent that slips now and then, add these fields to the profile, above `..`:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `max_depth` | `2` | Look only two moves ahead |
+| `mistake_chance` | `0.4` | Consider a weaker move on 40% of turns |
+| `mistake_top_n` | `3` | Choose among the three best moves |
+| `mistake_margin` | `300` | Accept a move that looks up to 300 points worse |
+
+The depth matters here. A pile of 21 is small enough to search to the end, and a move the computer knows
+to lose is never within the margin.
+
+### Where to go next
+
+[GAME_GUIDE.md](GAME_GUIDE.md) covers larger games, cards, better judgement, tests, more than two players,
+drawing a board and playing over a network.
 
 ## What it is not
 
 - **Not a base for top-strength chess.** Every move makes a new state, which is simple but slower than
   undoing moves in place, and the search uses one thread.
-- **Not machine learning**, and not Monte Carlo tree search.
-- **Not a network library.** It has what a network game needs (see the third example), and leaves the
-  connection to you. If every computer holds the whole state, as in the simplest design, a modified
-  program can see hidden cards.
+- **Not machine learning**, and not Monte Carlo tree search. It is a classical alpha-beta search.
+- **Not a network library.** It has what a network game needs and leaves the connection to you. If every
+  computer holds the whole state, as in the simplest design, a modified program can see hidden cards.
 - **Not at its best with three or more players**: the search then assumes that everyone else plays
   against it.
 - **Not stable yet.** The API will change before 1.0.
 
 ## About this repository
 
-It is a copy. The engine is developed together with the application that uses it, in another repository,
-and is copied here now and then, so this one changes in occasional large steps. This is a hobby project
-without promised support or a schedule. Bug reports are welcome. A change that is accepted is made in
-the other repository first and arrives here with the next copy.
+This is a hobby project, without promised support or a schedule. **Bug reports are welcome.**
+
+The engine is developed in another repository, together with the application that uses it, and is copied
+here now and then. So this one changes in occasional large steps, and an accepted change is made there
+first and arrives here with the next copy.
 
 ## Licence
 
-`MIT OR Apache-2.0`, whichever you prefer.
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), whichever you prefer.
