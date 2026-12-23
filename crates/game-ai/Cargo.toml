@@ -1,0 +1,24 @@
+[package]
+name = "tabletop-ai"
+description = "Computer opponents for turn-based games: alpha-beta search, adjustable strength, and card games with hidden hands."
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/obrdanie/tabletop-engine"
+readme = "README.md"
+keywords = ["board-game", "card-game", "ai", "alpha-beta", "search"]
+categories = ["game-development", "algorithms"]
+publish = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tabletop-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Only for `examples/remote_tic_tac_toe.rs`: moves as bytes.
+postcard.workspace = true
+serde.workspace = true

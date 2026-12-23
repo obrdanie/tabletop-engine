@@ -1,0 +1,32 @@
+[package]
+name = "tabletop-core"
+description = "Turn-based board and card games: rules, sessions, undo, saved games and hidden information, without a UI."
+version = "0.1.0"
+edition.workspace = true
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/obrdanie/tabletop-engine"
+readme = "README.md"
+keywords = ["board-game", "card-game", "turn-based", "rules", "game"]
+categories = ["game-development", "algorithms"]
+publish = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[features]
+# `GridGame` and its types: the board view of a game on a rectangular grid.
+grid = []
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+
