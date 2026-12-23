@@ -11,11 +11,14 @@ A Rust engine for turn-based games. You describe the rules once, and it gives yo
 saved games, computer opponents, and card games where the computer can't see your hand. It draws
 nothing, so it fits behind any window, terminal or server.
 
-It already runs chess, shogi, checkers, connect four, tic-tac-toe, Go Fish and Crazy Eights in the
-desktop application it comes from, all through the same `Game` trait.
+**Bring your own game.** The engine knows no game by itself: anything played in turns can be written for it,
+from a pile of sticks to chess. The desktop application it comes from plays chess, shogi, checkers,
+connect four, tic-tac-toe, Go Fish and Crazy Eights, all through the same `Game` trait you would use. Those
+games are not included here, but three small [examples](crates/game-ai/examples) are.
 
 [See it play](#see-it-play) · [What you get](#what-you-get) · [How it fits together](#how-it-fits-together) ·
-[Start your own game](#start-your-own-game) · [Game guide](GAME_GUIDE.md) · [Limits](#what-it-is-not)
+[What you can build](#what-you-can-build) · [Start your own game](#start-your-own-game) ·
+[Game guide](GAME_GUIDE.md) · [Limits](#what-it-is-not)
 
 ## See it play
 
@@ -95,6 +98,20 @@ There are two crates. Use the first alone if you don't need a computer opponent.
 |---|---|
 | [`tabletop-core`](crates/game-core) | The `Game` trait, game sessions, saved games, hidden information |
 | [`tabletop-ai`](crates/game-ai) | Computer opponents for any `Game` |
+
+## What you can build
+
+| Kind of game | How well it fits |
+|---|---|
+| Board games for two | Very well. This is what the search is made for. |
+| Card games with hidden hands | Well. The computer plays fair, but it does not bluff. |
+| Variants and house rules | Well. They are settings in your rules, not other code. |
+| Three or more players | They work, but the computer assumes that everyone plays against it. |
+| Dice and other chance | They work from a seed in the rules. The search has no special handling for chance, so hide coming rolls from the computer as you would hide cards. |
+| Everybody moves at once, or real time | Not a good fit. The engine takes one turn at a time. |
+
+You bring the rules, the screen and, for a computer opponent, a judgement of positions. A simple judgement is
+enough to start with; in a complex game, a better one makes a stronger opponent.
 
 ## Start your own game
 
@@ -321,8 +338,6 @@ drawing a board and playing over a network.
 - **Not machine learning**, and not Monte Carlo tree search. It is a classical alpha-beta search.
 - **Not a network library.** It has what a network game needs and leaves the connection to you. If every
   computer holds the whole state, as in the simplest design, a modified program can see hidden cards.
-- **Not at its best with three or more players**: the search then assumes that everyone else plays
-  against it.
 - **Not stable yet.** The API will change before 1.0.
 
 ## About this repository
